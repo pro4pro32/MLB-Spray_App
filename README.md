@@ -14,21 +14,35 @@ root (same folder as `Home.py`).
 
 ## Structure
 ```
-Home.py                                  ← landing page, model card, nav
-pages/
-  1_🗺️_Spray_Zone_Analytics.py          ← spray angle / launch angle / zone explorer
-  2_🎯_Hit_Probability_Model.py          ← XGBoost model, locked train window
-  3_🏟️_Team_View.py                     ← same model, aggregated by team
+Home.py                                  ← entry point: st.set_page_config + st.navigation()
+app_pages/
+  home.py                                ← landing page content
+  spray_zone_analytics.py                ← spray angle / launch angle / zone explorer
+  hit_probability_model.py               ← XGBoost model, leave-one-season-out
+  team_view.py                           ← same model, aggregated by team
 common/
   data_loader.py                         ← one shared, cached Parquet loader
-  model.py                               ← shared model training + locked TRAIN_YEARS
+  model.py                               ← shared model training + leave-one-out helper
 requirements.txt
 .streamlit/config.toml
 ```
-Streamlit's native multipage navigation (the `pages/` folder) handles the
-sidebar switcher automatically — no custom routing needed. Each page keeps
-its own `st.set_page_config()`; that's supported per-page in Streamlit, not
-just once globally.
+Uses Streamlit's explicit `st.navigation()` / `st.Page()` API (1.36+) rather
+than the older "magic `pages/` folder" auto-discovery. That older approach
+is what originally shipped here, and it broke on Streamlit Community Cloud
+with:
+```
+KeyError ... url_pathname = page_data["url_pathname"]
+  in st.page_link
+```
+because the page filenames included emoji
+(`pages/1_🗺️_Spray_Zone_Analytics.py` etc.), and the emoji got encoded
+slightly differently between the local filesystem and the Cloud/Git
+checkout — Streamlit's internal page registry and the `st.page_link()`
+calls no longer matched byte-for-byte. `st.navigation()` sidesteps this
+entirely: page files now have plain ASCII names, and titles/icons are set
+explicitly in `Home.py` rather than parsed out of the filename. Only
+`Home.py` calls `st.set_page_config()` — calling it again inside a page
+under `st.navigation()` raises an error, so the sub-pages don't.
 
 ## Why the model uses leave-one-season-out validation
 The original hit-probability app let a user pick *any* years — including
