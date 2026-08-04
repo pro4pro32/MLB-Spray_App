@@ -15,34 +15,36 @@ root (same folder as `Home.py`).
 ## Structure
 ```
 Home.py                                  ← entry point: st.set_page_config + st.navigation()
-app_pages/
-  home.py                                ← landing page content
-  spray_zone_analytics.py                ← spray angle / launch angle / zone explorer
-  hit_probability_model.py               ← XGBoost model, leave-one-season-out
-  team_view.py                           ← same model, aggregated by team
+landing.py                               ← landing page content
+spray_zone_analytics.py                  ← spray angle / launch angle / zone explorer
+hit_probability_model.py                 ← XGBoost model, leave-one-season-out
+team_view.py                             ← same model, aggregated by team
 common/
   data_loader.py                         ← one shared, cached Parquet loader
   model.py                               ← shared model training + leave-one-out helper
 requirements.txt
 .streamlit/config.toml
 ```
-Uses Streamlit's explicit `st.navigation()` / `st.Page()` API (1.36+) rather
-than the older "magic `pages/` folder" auto-discovery. That older approach
-is what originally shipped here, and it broke on Streamlit Community Cloud
-with:
-```
-KeyError ... url_pathname = page_data["url_pathname"]
-  in st.page_link
-```
-because the page filenames included emoji
-(`pages/1_🗺️_Spray_Zone_Analytics.py` etc.), and the emoji got encoded
-slightly differently between the local filesystem and the Cloud/Git
-checkout — Streamlit's internal page registry and the `st.page_link()`
-calls no longer matched byte-for-byte. `st.navigation()` sidesteps this
-entirely: page files now have plain ASCII names, and titles/icons are set
-explicitly in `Home.py` rather than parsed out of the filename. Only
-`Home.py` calls `st.set_page_config()` — calling it again inside a page
-under `st.navigation()` raises an error, so the sub-pages don't.
+Deliberately flat: every page file sits right next to `Home.py`, and
+`common/` is the *only* subfolder — one thing to keep track of when
+uploading to GitHub. Two earlier, more "organized-looking" layouts both
+broke on Streamlit Community Cloud in practice:
+1. `pages/1_🗺️_...py` (emoji filenames + the old auto-discovery
+   `pages/` folder) → `KeyError` on `url_pathname` in `st.page_link`,
+   because the emoji got encoded slightly differently between the local
+   filesystem and the Cloud/Git checkout.
+2. `app_pages/*.py` (a nested folder) → `ModuleNotFoundError: common`,
+   because the folder nesting got flattened somewhere in the upload and a
+   hardcoded "two levels up" `sys.path` assumption in each page broke.
+
+Titles/icons for the sidebar nav are set explicitly in `Home.py` via
+`st.Page(..., title=..., icon=...)` rather than parsed from filenames, and
+each page's own `sys.path` fix-up (top of `spray_zone_analytics.py` etc.)
+searches upward from its own location for a `common/` folder instead of
+assuming a fixed depth — so it keeps working even if a future upload
+flattens or nests things differently again. Only `Home.py` calls
+`st.set_page_config()`; calling it again inside a page under
+`st.navigation()` raises an error, so the other pages don't.
 
 ## Why the model uses leave-one-season-out validation
 The original hit-probability app let a user pick *any* years — including

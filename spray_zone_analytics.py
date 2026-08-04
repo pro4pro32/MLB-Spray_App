@@ -36,7 +36,19 @@ from plotly.subplots import make_subplots
 # Make the repo root importable (Streamlit runs pages/ scripts with the
 # root on sys.path already in most setups, but this makes it robust
 # regardless of how the app is launched).
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Robustly locate the repo root (the directory that contains `common/`)
+# so `from common... import ...` works no matter where this page file
+# actually ends up (app_pages/, repo root, etc.) — some GitHub upload
+# flows flatten folder structure, which broke a hardcoded "two levels
+# up" assumption here before.
+_here = Path(__file__).resolve().parent
+for _candidate in (_here, _here.parent, _here.parent.parent):
+    if (_candidate / "common").is_dir():
+        sys.path.insert(0, str(_candidate))
+        break
+else:
+    sys.path.insert(0, str(_here.parent))  # best-effort fallback
+
 from common.data_loader import load_years as _shared_load_years
 
 warnings.filterwarnings("ignore")
